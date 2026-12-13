@@ -104,6 +104,10 @@ namespace COW.GamePlay
             MzOpenAnim=1f;
         }
 
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
+        private static void MzBeforeSceneCleanupBootstrap(){try{MzRemoveLocalConfig();}catch(Exception){}}
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+        private static void MzGlobalBootstrap(){try{MzEnsure();}catch(Exception){}}
         public static bool MzFinite(float f){return f>=Single.MinValue&&f<=Single.MaxValue;}
         public static bool MzPoint(Vector3 p){return MzFinite(p.x)&&MzFinite(p.y)&&MzFinite(p.z);}
         public static void MzTint(float r,float g,float b,float a){if(MzBuilding)MzBatchColor=new Color(r,g,b,a);else if(MzUiPaint)GUI.color=new Color(r,g,b,a);}
