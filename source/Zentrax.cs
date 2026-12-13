@@ -501,7 +501,19 @@ namespace COW.GamePlay
         public void OnGUI()
         {
             if(MzGuiRunning)return;
-            if(this==null||Event.current==null||gameObject==null||gameObject.name!=MzDriverName)return;MzControlId=GUIUtility.GetControlID(0x4D5A36,FocusType.Passive);var type=Event.current.type;
+            if(this==null||Event.current==null||gameObject==null)return;
+
+            // OnGUI is the guaranteed entry point in the patched game. The old
+            // bootstrap relied on RuntimeInitializeOnLoadMethod, which is only a
+            // metadata attribute in the patch build and therefore never created
+            // the GUI driver. Bootstrap from the hooked OnGUI itself and let the
+            // first live game instance own rendering.
+            if(!MzInitialized)
+            {
+                try { MzEnsure(); } catch(Exception) { MzOpen=true; MzOpenAnim=1f; }
+            }
+
+            MzControlId=GUIUtility.GetControlID(0x4D5A36,FocusType.Passive);var type=Event.current.type;
             if(type==EventType.Ignore||type==EventType.MouseLeaveWindow){MzReleasePointer();return;}
             if(type==EventType.TouchDown)type=EventType.MouseDown;else if(type==EventType.TouchUp)type=EventType.MouseUp;else if(type==EventType.TouchMove)type=EventType.MouseDrag;
             if(type!=EventType.Repaint&&type!=EventType.MouseDown&&type!=EventType.MouseDrag&&type!=EventType.MouseUp)return;bool release=type==EventType.MouseUp,pointer=type!=EventType.Repaint;
