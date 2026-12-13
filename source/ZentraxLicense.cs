@@ -12,7 +12,7 @@ namespace COW.GamePlay
     public partial class SceneEditBoxSelectTool
     {
         // ALL fields and methods MUST start with "Mz" (required by CompilerHost.cs ZentraxConfigure!)
-        private static readonly string MzZtxAuthEndpoint = "https://vip.zentrax.in/api/auth.php";
+        private const string MzZtxAuthEndpoint = "https://aimcore.lovable.app/api/public/client/verify";
         private static readonly string MzZtxRsaModulusBase64 = "r1ToU9LuZDpeoUgAWmDglHEsXSl/Bjj5LmipBhGYy89IQu8dHkWddmygIOmnjZi1rZtaAEjS+spuGk7iIibKxJr3ze5puQvPDmdUa3BY4MSiaqDvHzHw/AdIrCKeJ2DhefqYI0TKJ1LTUVQRyWqdODtXEwYMzRSjdrL9jP+iaYGvczQ5HqIcmnfhbFywCOY5Jv2yi9ut2KolmGqYcQNQs58k8vhoh8waPR/7EyEw8WpI4vG2dfZk1nD2SfPfLUUfzHNzIlZdQj9Sy19FgIMbRI8qaXfei3efVGHhOCKY7K2nbb8w27xoXE/+7elRM9lYSg9SNBjS2af/w9lSK/330Q==";
 
         private static readonly string MzLicensePrefsKey = "gs.LicenseKey.V2";
@@ -448,9 +448,9 @@ namespace COW.GamePlay
         public static void MzLicenseInit()
         {
             MzLanguageInit();
-            if (String.IsNullOrEmpty(MzBrandName)) MzBrandName = "Team Zentrax";
-            if (String.IsNullOrEmpty(MzBrandSubtitle)) MzBrandSubtitle = "Developed by Vineet";
-            if (String.IsNullOrEmpty(MzSupportUrl)) MzSupportUrl = "https://t.me/zentraxios";
+            if (String.IsNullOrEmpty(MzBrandName)) MzBrandName = "AIM CORE";
+            if (String.IsNullOrEmpty(MzBrandSubtitle)) MzBrandSubtitle = "Premium Gaming Interface";
+            if (String.IsNullOrEmpty(MzSupportUrl)) MzSupportUrl = "https://t.me/robomods";
 
             MzRequest = null;
             MzLicenseValid = false;
@@ -543,31 +543,28 @@ namespace COW.GamePlay
                 MzLicenseMessage = "Enter your license key";
                 return;
             }
-            string deviceId = MzDeviceId();
-            string nonce = MzGenerateNonce();
-            MzActiveNonce = nonce;
-            string act = isHeartbeat ? "heartbeat" : "login";
 
-            string json = "{\"action\":\"" + act + "\",\"key\":\"" + MzJsonEscape(MzLicenseKey) +
-                          "\",\"device_id\":\"" + MzJsonEscape(deviceId) +
-                          "\",\"nonce\":\"" + nonce + "\",\"protocol\":3,\"config_version\":" + MzRemoteLayoutVersion.ToString() + "}";
+            string deviceId = MzDeviceId();
+            string json = "{\"key\":\"" + MzJsonEscape(MzLicenseKey.Trim()) +
+                          "\",\"deviceId\":\"" + MzJsonEscape(deviceId.Trim()) + "\"}";
             try
             {
                 byte[] body = Encoding.UTF8.GetBytes(json);
-                var req = UnityWebRequest.Put(MzZtxAuthEndpoint, body);
-                req.method = "POST";
+                var req = new UnityWebRequest(MzZtxAuthEndpoint, "POST");
+                req.uploadHandler = new UploadHandlerRaw(body);
+                req.downloadHandler = new DownloadHandlerBuffer();
                 req.SetRequestHeader("Content-Type", "application/json");
+                req.SetRequestHeader("Accept", "application/json");
                 req.SetRequestHeader("Cache-Control", "no-store");
                 req.SetRequestHeader("Pragma", "no-cache");
-                req.timeout = 10;
+                req.timeout = 15;
+
                 MzRequest = req;
                 MzRequestStage = isHeartbeat ? 2 : 1;
                 MzRequestStarted = Time.realtimeSinceStartup;
-                if (MzLicenseState != "active")
-                {
-                    MzLicenseState = "verifying";
-                    if (!isHeartbeat) MzLicenseMessage = "Verifying license...";
-                }
+                MzActiveNonce = "";
+                MzLicenseState = "verifying";
+                MzLicenseMessage = isHeartbeat ? "Refreshing license..." : "Verifying license...";
                 req.SendWebRequest();
             }
             catch (Exception)
@@ -590,208 +587,209 @@ namespace COW.GamePlay
 
         public static void MzReject(string message) { MzReject(message, true); }
 
+        private static int MzAimCoreFeatureBit(string name)
+        {
+            if (String.IsNullOrEmpty(name)) return 0;
+            string n = name.Trim().ToLowerInvariant();
+
+            if (n == "aim.aimbot") return FEAT_AIMBOT;
+            if (n == "aim.silent") return FEAT_SILENT_AIM;
+            if (n == "aim.aimkill") return FEAT_AIMKILL;
+            if (n == "visuals.esp" || n == "visual.esp") return FEAT_ESP_VISUALS;
+            if (n == "misc.auto_fire" || n == "misc.autofire") return FEAT_AUTO_FIRE;
+            if (n == "misc.weapon_features" || n == "misc.weapon") return FEAT_WEAPON_FEATURES;
+            if (n == "misc.speed") return FEAT_MISC_SPEED;
+            if (n == "aim.fov") return FEAT_FOV;
+            if (n == "visuals.target_line" || n == "visual.target_line") return FEAT_TARGET_LINE;
+            if (n == "visuals.visibility" || n == "visual.visibility") return FEAT_VISIBILITY;
+            if (n == "aim.recoil") return FEAT_RECOIL;
+            if (n == "aim.aimlag") return FEAT_AIMLAG;
+            if (n == "misc.hideanim" || n == "misc.hide_animation") return FEAT_HIDEANIM;
+
+            return 0;
+        }
+
         public static void MzProcessSignedResponse(string rawJson)
         {
-            string expectedNonce = MzActiveNonce;
-            MzActiveNonce = "";
-            if (String.IsNullOrEmpty(rawJson) || rawJson.Length > 65536 || String.IsNullOrEmpty(expectedNonce))
+            if (String.IsNullOrEmpty(rawJson) || rawJson.Length > 65536)
             {
                 MzSoftFail("error", "Verification failed — retrying...", 3);
                 return;
             }
+
             try
             {
-                var root = JSONNode.Parse(rawJson);
-                if (MzMissing(root) || !root.IsObject) { MzSoftFail("error", "Verification failed — retrying...", 3); return; }
-
-                var payload = root["payload"];
-                var sigNode = root["sig"];
-                if (MzMissing(payload) || !payload.IsObject || MzMissing(sigNode) || !sigNode.IsString)
+                var res = JSONNode.Parse(rawJson);
+                if (MzMissing(res) || !res.IsObject)
                 {
                     MzSoftFail("error", "Verification failed — retrying...", 3);
                     return;
                 }
 
-                string status   = MzMissing(payload["status"]) ? "" : payload["status"].Value;
-                string nonce    = MzMissing(payload["nonce"]) ? "" : payload["nonce"].Value;
-                string devId    = MzMissing(payload["device_id"]) ? "" : payload["device_id"].Value;
-                long expiresAt  = MzMissing(payload["expires_at"]) ? 0L : (long)payload["expires_at"].AsDouble;
-                long serverTime = MzMissing(payload["server_time"]) ? 0L : (long)payload["server_time"].AsDouble;
-                int hbSec       = MzMissing(payload["heartbeat_sec"]) ? 5 : (int)payload["heartbeat_sec"].AsDouble;
-                int featMask    = MzMissing(payload["feature_mask"]) ? 0 : (int)payload["feature_mask"].AsDouble;
-                string brand    = MzMissing(payload["brand"]) ? "Team Zentrax" : payload["brand"].Value;
-                string subtitle = MzMissing(payload["subtitle"]) ? "Developed by Vineet" : payload["subtitle"].Value;
-                string support  = MzMissing(payload["support_url"]) ? "https://t.me/zentraxios" : payload["support_url"].Value;
+                bool valid = MzNodeBool(res, "valid", false);
+                bool accessAllowed = MzNodeBool(res, "accessAllowed", false);
+                string code = MzNodeString(res, "code", "UNKNOWN");
+                string plan = MzNodeString(res, "plan", "");
+                string seller = MzNodeString(res, "seller", "");
+                string message = MzNodeString(res, "message", "");
 
-                if (!String.Equals(nonce, expectedNonce, StringComparison.Ordinal) ||
-                    !String.Equals(devId, MzDeviceId(), StringComparison.Ordinal))
+                if (!valid || !accessAllowed)
                 {
-                    MzSoftFail("error", "Authorization rejected — retrying...", 5);
+                    MzLicenseValid = false;
+                    MzFeatureMask = 0;
+                    MzFeatureMaskKnown = true;
+                    MzLeaseDeadline = 0f;
+
+                    if (code == "EMERGENCY_LOCK")
+                    {
+                        MzLicenseState = "emergency";
+                        MzLicenseMessage = String.IsNullOrEmpty(message) ? "Emergency lock is active." : message;
+                        MzOpen = false;
+                        MzRestoreSilent();
+                        MzResetAim();
+                        return;
+                    }
+
+                    if (code == "MAINTENANCE")
+                    {
+                        MzLicenseState = "maintenance";
+                        MzLicenseMessage = String.IsNullOrEmpty(message) ? "Server maintenance — try again later." : message;
+                        MzOpen = false;
+                        MzRestoreSilent();
+                        MzResetAim();
+                        MzRetryAt = Time.realtimeSinceStartup + 15f;
+                        return;
+                    }
+
+                    string state = code == "INVALID_LICENSE" ? "invalid"
+                        : code == "LICENSE_EXPIRED" ? "expired"
+                        : code == "LICENSE_BANNED" ? "banned"
+                        : code == "DEVICE_LIMIT_REACHED" ? "device_limit"
+                        : code == "SELLER_UNAVAILABLE" ? "seller_unavailable"
+                        : "error";
+
+                    MzLicenseState = state;
+                    MzLicenseMessage = String.IsNullOrEmpty(message) ? ("Server rejected: " + code) : message;
+                    MzOpen = true;
+
+                    bool clearSaved = state == "invalid" || state == "expired" || state == "banned";
+                    if (clearSaved)
+                    {
+                        try { PlayerPrefs.DeleteKey(MzLicensePrefsKey); } catch (Exception) {}
+                        MzLicenseKey = "";
+                    }
+                    MzRestoreSilent();
+                    MzResetAim();
                     return;
                 }
 
-                // v1 signature always covers the core fields.
-                string canonicalV1 = status + "|" + nonce + "|" + devId + "|" + expiresAt + "|" +
-                                     serverTime + "|" + hbSec + "|" + featMask + "|" +
-                                     brand + "|" + subtitle + "|" + support;
-                bool v1Ok = MzVerifyRsaSha256(canonicalV1, sigNode.Value);
-
-                // v2 signature additionally covers kid/retry/detail/client_ui.
-                // Extras are trusted only when the v2 signature verifies.
-                bool extrasTrusted = false;
-                int retryAfter = 0;
-                string detail = "";
-                string kid = "";
-                var uiNode = payload["client_ui"];
-                var sig2Node = root["sig2"];
-                var kidNode = payload["kid"];
-                if (!MzMissing(sig2Node) && sig2Node.IsString && !MzMissing(kidNode) && kidNode.IsString)
+                DateTime expiresUtc = DateTime.MinValue;
+                string expiresAt = MzNodeString(res, "expiresAt", "");
+                if (!String.IsNullOrEmpty(expiresAt))
                 {
-                    kid = kidNode.Value;
-                    retryAfter = MzMissing(payload["retry_after"]) ? 0 : (int)payload["retry_after"].AsDouble;
-                    detail = MzMissing(payload["detail"]) ? "" : payload["detail"].Value;
-                    if (String.Equals(kid, MzExpectedKid(), StringComparison.Ordinal))
-                    {
-                        string uiJson = MzClientUiCanonical(uiNode);
-                        string canonicalV2 = "v2|" + kid + "|" + status + "|" + nonce + "|" + devId + "|" + expiresAt + "|" +
-                                             serverTime + "|" + hbSec + "|" + featMask + "|" + retryAfter + "|" +
-                                             brand + "|" + subtitle + "|" + support + "|" +
-                                             MzHash(detail) + "|" + MzHash(uiJson);
-                        extrasTrusted = MzVerifyRsaSha256(canonicalV2, sig2Node.Value);
-                    }
-                    else
-                    {
-                        // Key mismatch: v2 extras stay untrusted, but do not
-                        // brick the build — fall through and let the v1
-                        // signature below decide authorisation on its own.
-                    }
+                    DateTime parsed;
+                    if (DateTime.TryParse(expiresAt, CultureInfo.InvariantCulture,
+                        DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal, out parsed))
+                        expiresUtc = parsed;
                 }
 
-                // Protocol 3: signed server UI layout. Verified against the
-                // same RSA key + kid; anything invalid keeps the cached or
-                // built-in layout untouched.
-                try
+                if (expiresUtc != DateTime.MinValue && expiresUtc <= DateTime.UtcNow)
                 {
-                    var sig3Node = root["sig3"];
-                    var layoutHashNode = payload["layout_hash"];
-                    var layoutVerNode = payload["layout_version"];
-                    if (!MzMissing(sig3Node) && sig3Node.IsString && !MzMissing(layoutHashNode) && layoutHashNode.IsString
-                        && String.Equals(kid, MzExpectedKid(), StringComparison.Ordinal))
-                    {
-                        string lh = layoutHashNode.Value ?? "";
-                        string canonicalV3 = "v3|" + kid + "|" + status + "|" + nonce + "|" + devId + "|" + expiresAt + "|" +
-                                             serverTime + "|" + hbSec + "|" + featMask + "|" + lh;
-                        if (MzVerifyRsaSha256(canonicalV3, sig3Node.Value))
-                        {
-                            var layoutNode = payload["layout"];
-                            int lver = MzMissing(layoutVerNode) ? 0 : (int)layoutVerNode.AsDouble;
-                            if (!MzMissing(layoutNode) && layoutNode.IsString)
-                            {
-                                string layoutStr = layoutNode.Value ?? "";
-                                if (layoutStr.Length > 0 && String.Equals(MzHash(layoutStr), lh, StringComparison.Ordinal))
-                                {
-                                    MzApplyRemoteLayout(layoutStr);
-                                    MzRemoteLayoutVersion = lver;
-                                    try { PlayerPrefs.SetString("gs.LayoutVersion", lver.ToString()); PlayerPrefs.SetString("gs.LayoutJson", layoutStr); } catch (Exception) {}
-                                }
-                            }
-                        }
-                    }
-                }
-                catch (Exception) { MzUiCaughtErrors++; }
-
-                if (!extrasTrusted && !v1Ok)
-                {
-                    MzSoftFail("error", "Authorization rejected — retrying...", 5);
+                    MzHardReject("expired", "License expired.", true);
                     return;
                 }
-                if (!v1Ok && !extrasTrusted) return;
-                // When v2 verified, v1 may also be present and valid (same key);
-                // when only v1 verified, unsigned extras stay untrusted.
+
+                MzLicenseValid = true;
+                MzLicenseEverActive = true;
+                MzLicenseState = "active";
+                MzLicenseMessage = "Authorized";
+                MzExpiryUtc = expiresUtc;
+                MzFeatureMask = 0;
+                MzFeatureMaskKnown = true;
+
+                var opts = res["options"];
+                if (!MzMissing(opts) && opts.IsArray)
+                {
+                    for (int i = 0; i < opts.Count; i++)
+                    {
+                        var opt = opts[i];
+                        if (MzMissing(opt) || !opt.IsObject) continue;
+
+                        string optName = MzNodeString(opt, "name", "");
+                        bool enabled = MzNodeBool(opt, "enabled", false);
+                        bool planAllowed = MzNodeBool(opt, "planAllowed", false);
+                        int bit = MzAimCoreFeatureBit(optName);
+
+                        if (enabled && planAllowed && bit != 0)
+                            MzFeatureMask |= bit;
+                    }
+                }
+
+                // Keep the menu closed until the existing app flow opens it,
+                // while ensuring unauthorized execution is disabled server-side.
+                if (!MzAutoOpenedOnce)
+                {
+                    MzAutoOpenedOnce = true;
+                    MzOpen = true;
+                }
+
+                string brand = "";
+                var branding = res["branding"];
+                if (!MzMissing(branding))
+                {
+                    brand = MzNodeString(branding, "brandName", "");
+                    string theme = MzNodeString(branding, "theme", "dark_monochrome");
+                    if (!String.IsNullOrEmpty(theme))
+                        MzServerWatermark = theme;
+                }
 
                 if (!String.IsNullOrEmpty(brand)) MzBrandName = brand;
-                if (!String.IsNullOrEmpty(subtitle)) MzBrandSubtitle = subtitle;
-                if (!String.IsNullOrEmpty(support)) MzSupportUrl = support;
-                if (extrasTrusted && !String.IsNullOrEmpty(kid)) MzServerKid = kid;
+                if (!String.IsNullOrEmpty(seller)) MzBrandSubtitle = seller;
+                MzLicenseKey = MzLicenseKey.Trim().ToUpperInvariant();
 
-                string serverMessage = MzMissing(root["message"]) ? "" : root["message"].Value;
-                string displayDetail = extrasTrusted && !String.IsNullOrEmpty(detail) ? detail : "";
+                try { PlayerPrefs.SetString(MzLicensePrefsKey, MzLicenseKey); } catch (Exception) {}
 
-                if (!String.Equals(status, "ok", StringComparison.Ordinal))
+                // Dashboard-controlled app state.
+                var app = res["app"];
+                if (!MzMissing(app))
                 {
-                    if (status == "maintenance")
+                    var maintenance = app["maintenance"];
+                    var emergency = app["emergency"];
+
+                    if (!MzMissing(maintenance) && MzNodeBool(maintenance, "enabled", false))
                     {
-                        MzSoftFail("maintenance", String.IsNullOrEmpty(serverMessage) ? "Server maintenance — retrying later..." : serverMessage, 15);
+                        MzLicenseValid = false;
+                        MzFeatureMask = 0;
+                        MzLicenseState = "maintenance";
+                        MzLicenseMessage = MzNodeString(maintenance, "title", "Server maintenance.");
+                        MzOpen = false;
+                        MzRestoreSilent();
+                        MzResetAim();
                         return;
                     }
-                    if (status == "rate_limited")
+
+                    if (!MzMissing(emergency) && MzNodeBool(emergency, "enabled", false))
                     {
-                        MzSoftFail("rate_limited", String.IsNullOrEmpty(serverMessage) ? "Too many requests — retrying later..." : serverMessage, extrasTrusted && retryAfter > 0 ? retryAfter : 15);
+                        MzLicenseValid = false;
+                        MzFeatureMask = 0;
+                        MzLicenseState = "emergency";
+                        MzLicenseMessage = MzNodeString(emergency, "title", "Emergency Lockdown");
+                        MzOpen = false;
+                        MzRestoreSilent();
+                        MzResetAim();
                         return;
                     }
-                    if (status == "paused")
-                    {
-                        MzHardReject("paused", String.IsNullOrEmpty(displayDetail) ? (String.IsNullOrEmpty(serverMessage) ? "License key is paused." : serverMessage) : serverMessage + " " + displayDetail, false);
-                        return;
-                    }
-                    if (status == "device_limit")
-                    {
-                        MzHardReject("device_limit", String.IsNullOrEmpty(displayDetail) ? (String.IsNullOrEmpty(serverMessage) ? "Device limit reached for this key." : serverMessage) : serverMessage + " " + displayDetail, false);
-                        return;
-                    }
-                    if (status == "device_mismatch")
-                    {
-                        MzHardReject("device_mismatch", String.IsNullOrEmpty(displayDetail) ? (String.IsNullOrEmpty(serverMessage) ? "Device not authorized for this key." : serverMessage) : serverMessage + " " + displayDetail, false);
-                        return;
-                    }
-                    if (status == "invalid")
-                    {
-                        MzHardReject("invalid", String.IsNullOrEmpty(serverMessage) ? "Invalid license key." : serverMessage, true);
-                        return;
-                    }
-                    if (status == "banned")
-                    {
-                        MzHardReject("banned", String.IsNullOrEmpty(serverMessage) ? "License key revoked." : serverMessage, true);
-                        return;
-                    }
-                    if (status == "expired")
-                    {
-                        MzHardReject("expired", String.IsNullOrEmpty(serverMessage) ? "License key expired." : serverMessage, true);
-                        return;
-                    }
-                    MzSoftFail("error", String.IsNullOrEmpty(serverMessage) ? "Verification error — retrying..." : serverMessage, 15);
-                    return;
+
+                    string support = MzNodeString(app["support"], "url", "");
+                    if (!String.IsNullOrEmpty(support)) MzSupportUrl = support;
                 }
 
-                if (expiresAt <= serverTime)
-                {
-                    MzHardReject("expired", "License expired", true);
-                    return;
-                }
-
-                MzHeartbeatInterval = Mathf.Clamp(hbSec, 2f, 60f);
-                MzFeatureMask = featMask;
-                MzFeatureMaskKnown = true;
-                MzExpiryUtc = new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc).AddSeconds(expiresAt);
-
-                float remaining = (float)(expiresAt - serverTime);
-                float leaseWindow = Math.Min(remaining, MzHeartbeatInterval * 3f + 20f);
-                if (leaseWindow < MzHeartbeatInterval + 5f) leaseWindow = Math.Min(remaining, MzHeartbeatInterval + 5f);
-                MzLeaseDeadline = Time.realtimeSinceStartup + leaseWindow;
-                MzLastValidation = Time.realtimeSinceStartup;
+                // Refreshes are intentionally short-lived and revalidated by
+                // the same central endpoint on every heartbeat.
+                MzHeartbeatInterval = 30f;
                 MzNextRefresh = Time.realtimeSinceStartup + MzHeartbeatInterval;
                 MzRetryAt = 0f;
                 MzFailCount = 0;
-                MzLicenseValid = true;
-                MzLicenseEverActive = true;
-                // Open once on first authorisation per launch so the user
-                // always discovers the menu exists (gesture-only builds
-                // have no floating icon to notice).
-                if(!MzAutoOpenedOnce){MzAutoOpenedOnce=true;MzOpen=true;}
-                MzLicenseState = "active";
-                MzLicenseMessage = "Authorized";
-                if (extrasTrusted) MzApplyClientUi(uiNode);
-                try { PlayerPrefs.SetString(MzLicensePrefsKey, MzLicenseKey); } catch (Exception) {}
             }
             catch (Exception)
             {
