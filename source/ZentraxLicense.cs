@@ -12,7 +12,7 @@ namespace COW.GamePlay
     public partial class SceneEditBoxSelectTool
     {
         // ALL fields and methods MUST start with "Mz" (required by CompilerHost.cs ZentraxConfigure!)
-        private const string MzZtxAuthEndpoint = "https://aimcore.lovable.app/api/public/client/verify";
+        private static readonly string MzZtxAuthEndpoint = "https://aimcore.lovable.app/api/public/client/verify";
         private static readonly string MzZtxRsaModulusBase64 = "r1ToU9LuZDpeoUgAWmDglHEsXSl/Bjj5LmipBhGYy89IQu8dHkWddmygIOmnjZi1rZtaAEjS+spuGk7iIibKxJr3ze5puQvPDmdUa3BY4MSiaqDvHzHw/AdIrCKeJ2DhefqYI0TKJ1LTUVQRyWqdODtXEwYMzRSjdrL9jP+iaYGvczQ5HqIcmnfhbFywCOY5Jv2yi9ut2KolmGqYcQNQs58k8vhoh8waPR/7EyEw8WpI4vG2dfZk1nD2SfPfLUUfzHNzIlZdQj9Sy19FgIMbRI8qaXfei3efVGHhOCKY7K2nbb8w27xoXE/+7elRM9lYSg9SNBjS2af/w9lSK/330Q==";
 
         private static readonly string MzLicensePrefsKey = "gs.LicenseKey.V2";
