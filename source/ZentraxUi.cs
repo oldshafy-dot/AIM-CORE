@@ -72,8 +72,8 @@ namespace COW.GamePlay
             MzCtrlTypes = new int[cap]; MzCtrlOrder = new int[cap]; MzCtrlVisible = new int[cap];
             MzCtrlMinF = new float[cap]; MzCtrlMaxF = new float[cap];
             MzTabIds = new string[4]; MzTabLabels = new string[4]; MzTabIcons = new string[4];
-            MzTabIds[0] = "aimbot"; MzTabLabels[0] = "Aimbot"; MzTabIcons[0] = "crosshair";
-            MzTabIds[1] = "visuals"; MzTabLabels[1] = "Visuals"; MzTabIcons[1] = "eye";
+            MzTabIds[0] = "visuals"; MzTabLabels[0] = "Visuals"; MzTabIcons[0] = "eye";
+            MzTabIds[1] = "aimbot"; MzTabLabels[1] = "Aimbot"; MzTabIcons[1] = "crosshair";
             MzTabIds[2] = "misc"; MzTabLabels[2] = "Misc"; MzTabIcons[2] = "box";
             MzTabIds[3] = "settings"; MzTabLabels[3] = "Settings"; MzTabIcons[3] = "gear";
             // AIMBOT (approved placement order)
