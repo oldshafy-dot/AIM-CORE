@@ -8,7 +8,7 @@ sealed class ZentraxConfigure : GenerateConfigure
 {
     public override bool TryGetConfigure(string tag,MethodReference m,out int flag)
     {
-        flag=0;return tag=="IFix.IFixAttribute" &&
+        flag=1;return tag=="IFix.IFixAttribute" &&
             ((m.DeclaringType.FullName=="COW.GamePlay.SceneEditBoxSelectTool" && m.Name=="OnGUI") ||
              (m.DeclaringType.FullName=="COW.GamePlay.Player" && (m.Name=="IsReallyInStealth" || m.Name=="get_LastAimingInfoFromWeapon")) ||
              (m.DeclaringType.FullName=="COW.GameFacade" && m.Name=="get_UIModelRole"));
