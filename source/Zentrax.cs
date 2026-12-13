@@ -40,7 +40,7 @@ namespace COW.GamePlay
                     int saved;if(Int32.TryParse(PlayerPrefs.GetString("gc.Fov","150"),out saved))MzFov=Mathf.Clamp(saved,20,MzFovMaximum());
                     if(Int32.TryParse(PlayerPrefs.GetString("gc.Range","300"),out saved))MzRange=Mathf.Clamp(saved,50,300);
                     if(Int32.TryParse(PlayerPrefs.GetString("gc.Target","0"),out saved))MzTargetPart=Mathf.Clamp(saved,0,2);
-                }catch(Exception){}MzActivationScreen=false;MzOpen=false;MzInitialized=true;MzAppearanceInit();MzMenuMode=0;MzUiRegistryInit();try{MzUiLoadConfig();}catch(Exception){MzUiCaughtErrors++;}MzTabIconInit();try{MzLicenseInit();}catch(Exception){MzLicenseMessage="License init error. Retry.";}}
+                }catch(Exception){}MzActivationScreen=false;MzOpen=false;MzInitialized=true;MzAppearanceInit();MzMenuMode=0;MzUiRegistryInit();try{MzUiLoadConfig();}catch(Exception){MzUiCaughtErrors++;}MzTabIconInit();try{MzLicenseInit();}catch(Exception){MzLicenseMessage="License init error. Retry.";} MzOpen=true; MzOpenAnim=1f; }
                 try{MzRemoveLocalConfig();}catch(Exception){}
                 if(MzDriver!=null)return;var g=GameObject.Find(MzDriverName);if(g==null)g=new GameObject(MzDriverName);if(g.GetComponent(typeof(SceneEditBoxSelectTool))==null)g.AddComponent(typeof(SceneEditBoxSelectTool));UnityEngine.Object.DontDestroyOnLoad(g);MzDriver=g;MzMainThread=System.Threading.Thread.CurrentThread.ManagedThreadId;MzAimFrame=-1;MzSilentFrame=-1;
             }catch(Exception){}
