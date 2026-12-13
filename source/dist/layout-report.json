@@ -1,0 +1,33 @@
+{
+  "schema": 1,
+  "version": "R14.6",
+  "algorithm": "deterministic-table-permutation-v1",
+  "tables": {
+    "methods": {
+      "entries": 347,
+      "moved": 345
+    },
+    "externMethods": {
+      "entries": 292,
+      "moved": 292
+    },
+    "strings": {
+      "entries": 1566,
+      "moved": 1565
+    },
+    "fields": {
+      "entries": 534,
+      "moved": 534
+    }
+  },
+  "instructions": 41209,
+  "references": 13027,
+  "internalDelegatePointers": 2,
+  "inlineDataSlots": 3,
+  "delegateConstructors": 1,
+  "inverseRoundtripVerified": true,
+  "insertedRuntimeInstructions": 0,
+  "typesAndNativeDescriptorsUnchanged": true,
+  "clientStillReversible": true,
+  "patchSha256": "b93640689699a41351a9330cb7644e79e640800828376c19ad0755aa19eb97d0"
+}

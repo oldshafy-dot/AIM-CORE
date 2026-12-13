@@ -1,0 +1,18 @@
+{
+  "mode": "ChaCha20/HMAC-SHA256 string vault, shuffled banks and build-specific symbol obfuscation",
+  "cipher": "ChaCha20",
+  "authentication": "HMAC-SHA256 encrypt-then-MAC",
+  "banks": 4,
+  "embeddedKeysRecoverable": true,
+  "decoderCacheOnce": true,
+  "strings": 1558,
+  "symbols": 923,
+  "assetLiteralsExcluded": true,
+  "plainTextRightsNotice": true,
+  "bootstrapHooksRenamed": false,
+  "wholeFileEncryption": false,
+  "serverAuthorizationUnchanged": false,
+  "signedLicenseProtocol": 9,
+  "licenseBackendDeploymentRequired": true,
+  "guaranteedTamperProof": false
+}

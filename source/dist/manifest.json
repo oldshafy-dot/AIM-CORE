@@ -1,0 +1,57 @@
+{
+  "size": 626616,
+  "sha256": "b93640689699a41351a9330cb7644e79e640800828376c19ad0755aa19eb97d0",
+  "magic": "66a319b20db4a2cb",
+  "methods": 347,
+  "externMethods": 292,
+  "newFields": 504,
+  "fixes": [
+    {
+      "method": {
+        "generic": false,
+        "owner": "COW.GameFacade, Assembly-CSharp, Version=0.86.0.518, Culture=neutral, PublicKeyToken=null",
+        "name": "get_UIModelRole",
+        "args": [],
+        "parameters": [],
+        "parameterIsGeneric": []
+      },
+      "id": 293
+    },
+    {
+      "method": {
+        "generic": false,
+        "owner": "COW.GamePlay.Player, Assembly-CSharp, Version=0.86.0.518, Culture=neutral, PublicKeyToken=null",
+        "name": "IsReallyInStealth",
+        "args": [],
+        "parameters": [],
+        "parameterIsGeneric": []
+      },
+      "id": 31
+    },
+    {
+      "method": {
+        "generic": false,
+        "owner": "COW.GamePlay.Player, Assembly-CSharp, Version=0.86.0.518, Culture=neutral, PublicKeyToken=null",
+        "name": "get_LastAimingInfoFromWeapon",
+        "args": [],
+        "parameters": [],
+        "parameterIsGeneric": []
+      },
+      "id": 114
+    },
+    {
+      "method": {
+        "generic": false,
+        "owner": "COW.GamePlay.SceneEditBoxSelectTool, Assembly-CSharp, Version=0.86.0.518, Culture=neutral, PublicKeyToken=null",
+        "name": "OnGUI",
+        "args": [],
+        "parameters": [],
+        "parameterIsGeneric": []
+      },
+      "id": 86
+    }
+  ],
+  "source": "menu/source/*.cs",
+  "target": "Free Fire TH iOS 1.132.1",
+  "deviceVerified": false
+}

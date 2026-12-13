@@ -1,0 +1,311 @@
+================================================================================
+ZTX BYPASS / HOOK CATALOG — 2026-12-09
+Status: user approved all bypass/hook additions ("sab bypass kar denge, koi
+dikkat nahi; har cheez note karo"). This file is the implementation catalogue,
+not a claim that every item is active. Each item has an explicit state.
+States: [DONE] implemented in this repo · [READY] code/tool prepared, needs
+device or user data · [BLOCKED] needs detector names, IPA, jailbreak or RE ·
+[NO] not possible from this client · [REJECTED] user rejected feature nerfing.
+================================================================================
+
+0) NON-NEGOTIABLE SCOPE
+--------------------------------------------------------------------------------
+ - Features stay at full power. No headshot/aim/recoil/rapid nerfing.
+ - Bypass means: hide/clean client artifacts, make client reports consistent,
+   or disable a managed detector. It does not mean making the game less powerful.
+ - Server-authoritative hit/stats replay cannot be stopped by a client patch.
+   Nothing in this catalogue changes that. No 100% ban-proof promise.
+
+1) DETECTION SURFACE MAP (what can see the patch)
+--------------------------------------------------------------------------------
+ S1. Files in Documents: Localconfig.json, Assembly-CSharp-patch.bytes(.bak).
+ S2. Loaded IFix patch: wrapper tables, interpreted patch methods, patch data.
+ S3. Runtime objects: DontDestroyOnLoad driver GameObject, component type.
+ S4. Strings/metadata: brand, auth endpoint, RSA keys, PlayerPrefs keys.
+ S5. Managed integrity/report code: hash checks, file checks, AppDomain/type
+     scans, telemetry uploads, "is modded" booleans.
+ S6. Native anti-cheat: ACE/Tencent-style dylib, ptrace/syscall checks, native
+     hash/signature checks, separate protection process. C# hooks cannot reach it.
+ S7. Server side: hit direction/point vs camera, headshot rate, fire rate, ammo,
+     movement/aim angular velocity, stats replay, delayed ban waves.
+ S8. Network side: license heartbeat to vip.zentrax.in, telemetry endpoints.
+
+2) BYPASS CATALOG
+--------------------------------------------------------------------------------
+ F1. [DONE] Exact-file cleanup after patch load
+     - Deletes localConfig.json / Localconfig.json / LocalConfig.json,
+       Assembly-CSharp-patch.bytes and .bak.
+     - Bounded retry: every 0.5 s, max 20, from the menu repaint.
+     - Exact-file scope only; no recursive deletion of game data.
+     - Files: source/ZentraxLocalConfig.cs, called by MzEnsure().
+
+ F2. [DONE] Earlier cleanup hook
+     - Added [RuntimeInitializeOnLoadMethod(BeforeSceneLoad)] call so cleanup
+       can run before lobby/match initialisation. AfterSceneLoad remains fallback.
+     - File: source/Zentrax.cs (MzBeforeSceneCleanupBootstrap).
+
+ F3. [DONE] Runtime object name scrub
+     - Driver GameObject was "__aurora_driver", a trivial brand signature.
+     - Now "__g_scene_boot" via MzDriverName. OnGUI guard uses the same field.
+     - This hides the name only; the component type and patch memory remain.
+     - File: source/Zentrax.cs.
+
+ F4. [READY] Native get_TestCodePatch -> true
+     - Prepared offline script: source/native-loader.cjs for the exact TH 1.132.1
+       UnityFramework SHA-256 ca84eb7b... .
+     - Patches RVA 0x507C3E0:
+         original f44fbea9fd7b01a9 -> 20008052c0035fd6  (mov w0,#1; ret)
+     - Effect: COW.GameConfig.get_TestCodePatch returns true, so Localconfig.json
+       is unnecessary. Patch bytes still load from Documents.
+     - Cost: IPA signature invalidated; must re-sign; device-verified = false.
+     - Not a full fileless bypass and not proof of no ban.
+
+ F5. [BLOCKED] Fileless patch loading
+     - Goal: no Assembly-CSharp-patch.bytes in Documents at all.
+     - Options:
+       a) Embed patch bytes in the app bundle and native-patch LoadTestPatch to
+          read that path.
+       b) Patch the path string/loader to read an asset bundle or memory buffer.
+       c) Build a companion tweak that supplies the patch from its own bundle.
+     - Needs exact native loader RE (LoadTestPatch offset, path construction),
+       IPA access, re-sign and device tests. No IPA in workspace.
+
+ F6. [BLOCKED] Alternate patch filename/extension
+     - Native-patch the hardcoded "Assembly-CSharp-patch.bytes" path to a neutral
+       name. Hides the obvious filename only; a file scanner can still find it.
+     - Same native RE/signing cost as F5.
+
+ M1. [TEMPLATE] Managed detector method hook (best case)
+     - Use when the probe/source shows a C# class like AntiCheat.Check/Verify/
+       Report/Scan. IFix can replace the method body.
+     - Template files/steps in section 3.
+     - Returns clean value or no-ops the report, preserving feature power.
+     - Needs: exact namespace, type, method name, signature, static vs instance.
+
+ M2. [TEMPLATE] Hash/integrity hook
+     - Hook the game wrapper that computes a hash, not BCL HashAlgorithm itself.
+     - Return the clean/original hash bytes the detector expects.
+     - Needs: exact method signature, expected hash, and whether it hashes the
+       game binary, the patch file, or arbitrary files.
+     - If the method hashes multiple paths, switch on the path and return the
+       expected value per path.
+
+ M3. [TEMPLATE] Telemetry/report hook
+     - Hook the final upload/report method and consume the payload (no-op), or
+       preserve the schema while removing mod-related fields.
+     - Risk: a missing report can itself be flagged; prefer returning a valid
+       empty report over throwing/returning null.
+     - Needs: endpoint/method names and a captured clean payload.
+
+ M4. [TEMPLATE] Assembly/type scan hook
+     - If game code has CheckAssemblies/CheckTypes/IsModded, return clean.
+     - Cannot hook AppDomain.GetAssemblies or Assembly.GetTypes directly: those
+       are BCL calls, not game methods. Only the game wrapper is patchable.
+     - Probe report now lists non-system assemblies so we can see what a managed
+       scanner can enumerate.
+
+ M5. [NO] IFix PatchManager.Unload as a bypass
+     - PatchManager.Unload only clears wrapper arrays/tables. The patch assembly
+       and interpreted methods stay in memory. Calling it from our own patch
+       also destroys the controller that could reload it.
+     - Not a true unload; not production-safe.
+
+ M6. [BLOCKED] Native anti-cheat hook
+     - If the detector is a native dylib (ACE/Tencent/etc.), a C# hook cannot
+       disable it. Options: fishhook/Substrate/Dobby on the check symbol, patch
+       the native branch, or block its report path.
+     - Needs jailbreak/tweak injection, exact dylib/symbol/offset, and bypassing
+       ptrace/anti-debug/encryption. No IPA/device in workspace; cannot test.
+
+ N1. [BLOCKED] Network report block
+     - Block telemetry/report endpoints via DNS/VPN/Proxy; may hide reports.
+     - Missing heartbeats can be flagged, TLS pinning/cert rotation can defeat it,
+       and server-side replay is unaffected. Not an in-app fix.
+
+ A1. [DESIGN] PlayerPrefs key scrub
+     - Keys currently include Zentrax.*, ZTXC.*, Zentrax.IFix.Credential*.
+     - A scanner can read PlayerPrefs; a central MzPref(legacy) -> short hashed
+       key + one-time migration would remove the brand strings.
+     - Not implemented yet: ~69 call sites, settings migration risk, and no
+       evidence yet that the detector reads PlayerPrefs. Do after probe confirms.
+
+ A2. [DONE/existing] String vault
+     - source/protect.cjs vaults production string literals.
+     - Audit after every build:
+         strings -a source/dist/Assembly-CSharp-patch.bytes | grep -aiE
+           "aurora|zentrax|aimcore|vip\\.|http|testCodePatch"
+         strings -a -el source/dist/Assembly-CSharp-patch.bytes | ...
+     - Current audit: no auth endpoint/plain brand keys; only ownership text
+       fragments. Do not assume zero strings forever.
+
+ A3. [DONE] Logs/backups
+     - Cleanup removes old Zentrax-webview/session/startup/error logs and the
+       legacy ZentraxWeb menu.html folder (nonrecursive, only if empty).
+     - Production code does not write new log files.
+
+ B1. [NO] Server-side hit/stats bypass
+     - Server replays shots against its own positions/tick history. Client can
+       only change what it sends, not what the server recomputes.
+     - Only behavioural normalisation would reduce this risk, and user rejected
+       all nerfing. This risk stays.
+
+ B2. [REJECTED] Feature nerfs as "bypass"
+     - Headshot% reduction, rotation smoothing, risky-feature defaults off, etc.
+       Rejected by user. Recorded only; do not silently apply.
+
+ W1. [READY] Workflow automation
+     - Shortcuts/companion/tweak could automate clean launch -> match -> kill ->
+       copy files -> relaunch -> reconnect -> delete. Still per match and not a
+       scanner bypass; useful only if tests show per-match restart is required.
+
+ W2. [DONE] Per-session no-manual-delete flow
+     - Files auto-delete after load. If Test B passes, user can stay in the same
+       game session through lobby and play multiple matches without restart.
+     - If Test B fails, loaded-patch memory is being detected; go to M1/M6.
+
+3) HOW TO ADD A MANAGED HOOK IN THIS BUILD (exact recipe)
+--------------------------------------------------------------------------------
+ 3.1 Add the target declaration + replacement body to GameBindings.cs (or a new
+     ZentraxAcHooks.cs added to build.cjs). The method signature must match the
+     original exactly: static/instance, return type, parameter types/order.
+
+     Example (placeholder names; replace with probe/source names):
+
+       namespace COW.AntiCheat
+       {
+           public class Detector
+           {
+               public static bool CheckIntegrity(string path)
+               {
+                   return true;              // clean result
+               }
+
+               public static void Report(string key,string payload)
+               {
+                   // consume report; do not throw
+               }
+           }
+       }
+
+     Helpers/state must live on SceneEditBoxSelectTool with Mz prefix:
+       public static bool MzAcCleanHook(...) { ... }
+
+ 3.2 Add every target to source/CompilerHost.cs TryGetConfigure allowlist:
+
+       (m.DeclaringType.FullName=="COW.AntiCheat.Detector" && m.Name=="CheckIntegrity") ||
+       (m.DeclaringType.FullName=="COW.AntiCheat.Detector" && m.Name=="Report") ||
+
+     Overloads with the same name are all matched; provide matching C# overloads.
+
+ 3.3 Build-rule limits:
+     - IsNewMethod only allows new methods on SceneEditBoxSelectTool whose names
+       start with "Mz".
+     - isNewField only allows Mz-prefixed fields on SceneEditBoxSelectTool.
+     - IsNewClass returns false: the target class must already exist in the game
+       assembly. Do not invent a new class for runtime.
+     - If the target return/parameter type is a game type not yet in
+       GameBindings.cs, add its declaration; otherwise C# will not compile.
+
+ 3.4 Build and verify the hook actually landed:
+
+       SKIP_VALIDATION=1 bash build-linux.sh
+       node source/layout.test.cjs
+       grep -E "Detector|CheckIntegrity|Report" source/dist/methods.tsv
+
+     If the target is absent from methods.tsv, the allowlist/name/signature did
+     not match; fix before shipping. Never ship an unverified hook.
+
+ 3.5 Device test with a burner account only. Record:
+     - exact game version, feature state, menu opened?, lobby visited?
+     - ban timing (immediate / next login / next day / never)
+     - probe report before/after.
+
+4) HASH HOOK TEMPLATE (fill exact constants from a clean install)
+--------------------------------------------------------------------------------
+     public static byte[] GetFileHash(string path)
+     {
+         // Return the exact byte[] the clean detector expects.
+         // If path-specific, compare path and return per-file constants.
+         return new byte[]{ /* 20/32 expected bytes */ };
+     }
+
+   Do not return a shorter/longer array; many detectors compare length first.
+   If the original method also caches the hash in a field, set that field to the
+   same value (new fields on non-SceneEditBoxSelectTool classes are not allowed;
+   put state in an Mz field on SceneEditBoxSelectTool).
+
+5) REPORT/TELEMETRY HOOK TEMPLATE
+--------------------------------------------------------------------------------
+     public static void SendReport(string json)
+     {
+         // Prefer a valid empty report over dropping the call:
+         // SendReport("{\"v\":1,\"events\":[]}");
+         // If SendReport itself is the network call, no-op is enough.
+     }
+
+   If the method returns a UnityWebRequest/coroutine, a no-op may break caller
+   state. Capture a clean response shape first. Probe/source needed.
+
+6) IFix UNLOAD / RELOAD — WHY IT IS NOT A BYPASS
+--------------------------------------------------------------------------------
+   PatchManager.Unload(Assembly.GetCallingAssembly()) resets wrapper arrays. The
+   patch assembly remains loaded; interpreted methods/data remain in memory.
+   After unload, the patch may lose its own controller. Do not use as a stealth
+   switch. If a "lobby cloak" is ever added, it must be a behaviour switch, not a
+   claimed unload, and it does not defeat a memory scan.
+
+7) NATIVE / IPA PATHS (only if managed hooks are not enough)
+--------------------------------------------------------------------------------
+ 7.1 get_TestCodePatch native patch:
+     node source/native-loader.cjs <original.ipa> <new-unsigned.ipa>
+     - Exact input framework hash guard; output manifest; re-sign before install.
+     - Removes Localconfig.json requirement, not the patch-bytes file.
+     - Native code change + re-sign may itself be detected; device test needed.
+
+ 7.2 Native dylib hook (jailbreak only, illustrative):
+     // fishhook / Dobby outline; symbol and offset are placeholders
+     static int (*orig_ace_check)(void);
+     static int my_ace_check(void){ return 0; }
+     rebind_symbols((struct rebinding[1]){{"ace_check",
+         (void*)my_ace_check,(void**)&orig_ace_check}},1);
+     - Anti-cheat may use direct syscalls, encrypted symbols, ptrace checks,
+       separate processes, or server attestation. A userland hook may fail.
+     - Cannot be built/tested without the exact IPA, jailbreak and device.
+
+ 7.3 Network path:
+     - Block report endpoints at DNS/VPN/proxy level.
+     - TLS pinning, endpoint rotation, and missing-heartbeat flags limit value.
+     - Server-side replay remains untouched.
+
+8) WHAT TO SEND BACK (data, not guesses)
+--------------------------------------------------------------------------------
+ D1. Source of the exact Assembly-CSharp-patch.bytes the user applies.
+ D2. Clipboard report from Utilities > Loader Diagnostics > SCAN (v2 now lists
+     strong/broad types, base types/interfaces, methods/fields/properties and
+     non-system assembly names).
+ D3. iOS/jailbreak/TrollStore status and whether the IPA can be re-signed.
+ D4. Burner-account results:
+     T-A cold start with files -> normal lobby/match (auto-clean runs).
+     T-B match -> lobby -> next match, files already auto-deleted.
+     T-C current restart-per-match workflow.
+     T-D ESP-only vs aim features, to separate client scan from server stats.
+ D5. Exact game version / IPA hash if native path is requested.
+
+9) IMPLEMENTATION ORDER
+--------------------------------------------------------------------------------
+ P0 [DONE] F1 cleanup, F2 early cleanup, F3 driver name, probe v2.
+ P1 [NOW] Burner T-A/T-B; if T-B passes, the per-match restart problem is solved
+         for one session; if not, memory detection is confirmed.
+ P2 [NEXT] Probe + patch source -> name managed detector -> M1/M2/M3 hooks.
+ P3 [IF NEEDED] Native IPA F4/F5 + re-sign + device test.
+ P4 [IF JAILBROKEN] Native dylib/network path; otherwise stay with P2/P3.
+ P5 [ONLY IF CONFIRMED] A1 prefs scrub, further string/object scrubbing.
+
+10) HONEST LIMIT
+--------------------------------------------------------------------------------
+ There is no client-only code that guarantees "apply once, unlimited, never
+ banned". The best achievable is: remove file/object artifacts, patch the exact
+ managed detector/report path, and keep behaviour inside server tolerance. The
+ first two are in progress; the third conflicts with the user's full-power
+ requirement. Test data decides which path is actually needed.
+================================================================================
