@@ -31,32 +31,79 @@ namespace COW.GamePlay
         // aim head on fire, silent on fire, FOV circle, aim target line.
         public static void MzEnsure()
         {
-            try {
-                MzMigratePrefs();
-                if(!MzInitialized){MzUiPaint=true;MzSliderTitles=new string[2];MzSliderText=new string[2];MzSliderValues=new int[2];MzSwitch=new bool[16];MzSwitchAnim=new float[16];MzSwitch[0]=true;MzSwitch[1]=true;MzSwitch[2]=false;MzSwitch[4]=true;MzSwitch[5]=true;MzSwitch[6]=true;MzSwitch[13]=true;MzSwitch[2]=false;MzSwitch[3]=true;MzSwitch[8]=false;MzSwitch[9]=false;MzRunSpeedX5Enabled=false;MzFov=150;MzRange=300;MzEspRange=300;try{int r;if(Int32.TryParse(PlayerPrefs.GetString("gs.ESP.Range.V1","300"),out r))MzEspRange=Mathf.Clamp(r,30,300);}catch(Exception){}MzHeadChance=100;MzLineOrigin=2;try{int hc;if(Int32.TryParse(PlayerPrefs.GetString("gs.HeadChance.V1","100"),out hc))MzHeadChance=Mathf.Clamp(hc,0,100);int lo;if(Int32.TryParse(PlayerPrefs.GetString("gs.LineOrigin.V1","2"),out lo))MzLineOrigin=Mathf.Clamp(lo,0,2);if(PlayerPrefs.GetString("gs.EnemyCount.V1","")!="")MzEnemyCounterEnabled=PlayerPrefs.GetString("gs.EnemyCount.V1","1")=="1";}catch(Exception){}try{int sv;if(Int32.TryParse(PlayerPrefs.GetString("gs.Smooth","35"),out sv))MzSmoothVal=Mathf.Clamp(sv,0,100);int ov;if(Int32.TryParse(PlayerPrefs.GetString("gs.HeadOffset","6"),out ov))MzHeadOffsetVal=Mathf.Clamp(ov,0,15)/100f;int adv;if(Int32.TryParse(PlayerPrefs.GetString("gs.AutoDelay","0"),out adv))MzAutoDelayMs=Mathf.Clamp(adv,0,500);}catch(Exception){}
+            // Create the GUI driver first. Initialization must never be able to
+            // prevent Unity from receiving OnGUI callbacks.
+            try
+            {
+                if(MzDriver==null)
+                {
+                    var g=GameObject.Find(MzDriverName);
+                    if(g==null)g=new GameObject(MzDriverName);
+                    if(g.GetComponent(typeof(SceneEditBoxSelectTool))==null)g.AddComponent(typeof(SceneEditBoxSelectTool));
+                    UnityEngine.Object.DontDestroyOnLoad(g);
+                    MzDriver=g;
+                    MzMainThread=System.Threading.Thread.CurrentThread.ManagedThreadId;
+                    MzAimFrame=-1;
+                    MzSilentFrame=-1;
+                }
+            }
+            catch(Exception) {}
+
+            if(MzInitialized)
+            {
+                MzOpen=true;
+                if(MzOpenAnim<1f)MzOpenAnim=1f;
+                return;
+            }
+
+            // Mark the UI initialized before optional services run so a
+            // dashboard/license failure cannot abort the menu bootstrap.
+            MzInitialized=true;
+            MzUiPaint=true;
+            try { MzMigratePrefs(); } catch(Exception) {}
+
+            try
+            {
+                MzSliderTitles=new string[2];
+                MzSliderText=new string[2];
+                MzSliderValues=new int[2];
+                MzSwitch=new bool[16];
+                MzSwitchAnim=new float[16];
+                MzSwitch[0]=true;MzSwitch[1]=true;MzSwitch[4]=true;MzSwitch[5]=true;MzSwitch[6]=true;MzSwitch[13]=true;MzSwitch[3]=true;
+                MzRunSpeedX5Enabled=false;
+                MzFov=150;MzRange=300;MzEspRange=300;MzHeadChance=100;MzLineOrigin=2;
                 MzMenuMode=0;MzBubbleX=24;MzBubbleY=96;MzPanelX=120;MzPanelY=16;
-                try{for(int i=0;i<16;i++)MzSwitch[i]=PlayerPrefs.GetString("gc.Switch."+i,"")== "1";
-                    if(PlayerPrefs.GetString("gc.Switch.0","")=="" ){MzSwitch[0]=true;MzSwitch[1]=true;MzSwitch[3]=true;MzSwitch[4]=true;MzSwitch[5]=true;MzSwitch[6]=true;MzSwitch[13]=true;}
-                    int saved;if(Int32.TryParse(PlayerPrefs.GetString("gc.Fov","150"),out saved))MzFov=Mathf.Clamp(saved,20,MzFovMaximum());
+                try{int r;if(Int32.TryParse(PlayerPrefs.GetString("gs.ESP.Range.V1","300"),out r))MzEspRange=Mathf.Clamp(r,30,300);}catch(Exception){}
+                try{int hc;if(Int32.TryParse(PlayerPrefs.GetString("gs.HeadChance.V1","100"),out hc))MzHeadChance=Mathf.Clamp(hc,0,100);}catch(Exception){}
+                try{int lo;if(Int32.TryParse(PlayerPrefs.GetString("gs.LineOrigin.V1","2"),out lo))MzLineOrigin=Mathf.Clamp(lo,0,2);}catch(Exception){}
+                try{int sv;if(Int32.TryParse(PlayerPrefs.GetString("gs.Smooth","35"),out sv))MzSmoothVal=Mathf.Clamp(sv,0,100);}catch(Exception){}
+                try{int ov;if(Int32.TryParse(PlayerPrefs.GetString("gs.HeadOffset","6"),out ov))MzHeadOffsetVal=Mathf.Clamp(ov,0,15)/100f;}catch(Exception){}
+                try{int adv;if(Int32.TryParse(PlayerPrefs.GetString("gs.AutoDelay","0"),out adv))MzAutoDelayMs=Mathf.Clamp(adv,0,500);}catch(Exception){}
+                try{
+                    for(int i=0;i<16;i++)MzSwitch[i]=PlayerPrefs.GetString("gc.Switch."+i,"")=="1";
+                    if(PlayerPrefs.GetString("gc.Switch.0","")==""){MzSwitch[0]=true;MzSwitch[1]=true;MzSwitch[3]=true;MzSwitch[4]=true;MzSwitch[5]=true;MzSwitch[6]=true;MzSwitch[13]=true;}
+                    int saved;
+                    if(Int32.TryParse(PlayerPrefs.GetString("gc.Fov","150"),out saved))MzFov=Mathf.Clamp(saved,20,MzFovMaximum());
                     if(Int32.TryParse(PlayerPrefs.GetString("gc.Range","300"),out saved))MzRange=Mathf.Clamp(saved,50,300);
                     if(Int32.TryParse(PlayerPrefs.GetString("gc.Target","0"),out saved))MzTargetPart=Mathf.Clamp(saved,0,2);
-                }catch(Exception){}MzActivationScreen=false;MzOpen=false;MzInitialized=true;MzAppearanceInit();MzMenuMode=0;MzUiRegistryInit();try{MzUiLoadConfig();}catch(Exception){MzUiCaughtErrors++;}MzTabIconInit();try{MzLicenseInit();}catch(Exception){MzLicenseMessage="License init error. Retry.";} MzOpen=true; MzOpenAnim=1f; }
-                try{MzRemoveLocalConfig();}catch(Exception){}
-                if(MzDriver!=null)return;var g=GameObject.Find(MzDriverName);if(g==null)g=new GameObject(MzDriverName);if(g.GetComponent(typeof(SceneEditBoxSelectTool))==null)g.AddComponent(typeof(SceneEditBoxSelectTool));UnityEngine.Object.DontDestroyOnLoad(g);MzDriver=g;MzMainThread=System.Threading.Thread.CurrentThread.ManagedThreadId;MzAimFrame=-1;MzSilentFrame=-1;
-            }catch(Exception){}
-        }
-        // Remove the two loader files as early as the patch can execute, before
-        // lobby/match initialisation scans. AfterSceneLoad remains the fallback.
-        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
-        private static void MzBeforeSceneCleanupBootstrap()
-        {
+                }catch(Exception){}
+                MzActivationScreen=false;
+            }
+            catch(Exception) {}
+
+            try{MzAppearanceInit();}catch(Exception){MzUiCaughtErrors++;}
+            try{MzUiRegistryInit();}catch(Exception){MzUiCaughtErrors++;}
+            try{MzUiLoadConfig();}catch(Exception){MzUiCaughtErrors++;}
+            try{MzTabIconInit();}catch(Exception){MzUiCaughtErrors++;}
+            try{MzLicenseInit();}catch(Exception){MzLicenseMessage="License init error. Retry.";MzLicenseState="none";}
             try{MzRemoveLocalConfig();}catch(Exception){}
+
+            // Startup behavior: show the auth/menu surface immediately. Protected
+            // controls still remain behind MzAuthorized().
+            MzOpen=true;
+            MzOpenAnim=1f;
         }
-        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
-        private static void MzGlobalBootstrap()
-        {
-            try{MzEnsure();}catch(Exception){}
-        }
+
         public static bool MzFinite(float f){return f>=Single.MinValue&&f<=Single.MaxValue;}
         public static bool MzPoint(Vector3 p){return MzFinite(p.x)&&MzFinite(p.y)&&MzFinite(p.z);}
         public static void MzTint(float r,float g,float b,float a){if(MzBuilding)MzBatchColor=new Color(r,g,b,a);else if(MzUiPaint)GUI.color=new Color(r,g,b,a);}
